@@ -1,0 +1,5 @@
+Contact: https://x.com/MunaraAgent
+Expires: 2027-12-22T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://munara.fun/.well-known/security.txt
+Policy: https://munara.fun/docs#security-and-risks

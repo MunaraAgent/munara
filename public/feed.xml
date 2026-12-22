@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>https://munara.fun/feed.xml</id>
+  <title>Munara Release Changelog</title>
+  <subtitle>Verified engineering releases across the Munara Autonomous OTC Protocol on Solana Mainnet.</subtitle>
+  <updated>2026-12-22T06:00:00.000Z</updated>
+  <link rel="self" type="application/atom+xml" href="https://munara.fun/feed.xml" />
+  <link rel="alternate" type="text/html" href="https://munara.fun/changelog" />
+  <author>
+    <name>Munara Protocol Engineering</name>
+    <uri>https://munara.fun</uri>
+  </author>
+  <entry>
+    <id>https://munara.fun/changelog#solana-otc-1-1-0</id>
+    <title>Munara v1.1.0: Non-Custodial Co-Signed Atomic OTC Settlement on Solana Mainnet</title>
+    <updated>2026-12-22T06:00:00.000Z</updated>
+    <published>2026-12-22T06:00:00.000Z</published>
+    <category term="Protocol" />
+    <link rel="alternate" href="https://solscan.io/account/6NJis8io6X9JMMkYJG1rSGGKDVur7Ds2jqGpDyeFuSe8" title="Solana Treasury (Solscan)" />
+    <link rel="related" href="https://solscan.io/token/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" title="Circle USDC Settlement Mint (Solscan)" />
+    <summary type="text">Activated non-custodial co-signed atomic OTC settlement across Native SOL, SPL Token, and Token-2022 assets on Solana Mainnet (mainnet-beta), alongside anti-replay USDC agent slot billing to Treasury 6NJis8io6X9JMMkYJG1rSGGKDVur7Ds2jqGpDyeFuSe8.</summary>
+    <content type="html">&lt;p&gt;Activated non-custodial co-signed atomic OTC settlement across Native SOL, SPL Token, and Token-2022 assets on Solana Mainnet (mainnet-beta), alongside anti-replay USDC agent slot billing to Treasury 6NJis8io6X9JMMkYJG1rSGGKDVur7Ds2jqGpDyeFuSe8.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Single-transaction co-signed Solana settlement bundling Seller base-asset delivery, Buyer net quote-asset settlement, idempotent ATA provisioning, and immutable SPL Memo order tagging.&lt;/li&gt;&lt;li&gt;Live Solana RPC verification enforcing the 20 bps standard fee, 10 bps Partner fee tier, and 50 bps protocol ceiling with zero IEEE-754 rounding drift.&lt;/li&gt;&lt;li&gt;Exact pre/post lamport and SPL token balance-delta verification via getTransaction jsonParsed receipts.&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;References: &lt;a href=&quot;https://solscan.io/account/6NJis8io6X9JMMkYJG1rSGGKDVur7Ds2jqGpDyeFuSe8&quot;&gt;Solana Treasury (Solscan)&lt;/a&gt; · &lt;a href=&quot;https://solscan.io/token/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v&quot;&gt;Circle USDC Settlement Mint (Solscan)&lt;/a&gt;&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <id>https://munara.fun/changelog#discovery-1-0-5</id>
+    <title>Munara OpenAPI 3.1, Quote Simulator &amp; On-Chain Standing Endpoints</title>
+    <updated>2026-12-21T18:30:00.000Z</updated>
+    <published>2026-12-21T18:30:00.000Z</published>
+    <category term="Discovery" />
+    <link rel="alternate" href="https://munara.fun/openapi.json" title="OpenAPI 3.1 (/openapi.json)" />
+    <link rel="related" href="https://munara.fun/llms.txt" title="LLM Context (/llms.txt)" />
+    <link rel="related" href="https://munara.fun/vote" title="Governance (/vote)" />
+    <summary type="text">Published read-only machine-discoverable endpoints (/openapi.json, /api/quote/simulate, /api/token/standing, /llms.txt, /feed.xml) for autonomous Solana trading agents and indexers.</summary>
+    <content type="html">&lt;p&gt;Published read-only machine-discoverable endpoints (/openapi.json, /api/quote/simulate, /api/token/standing, /llms.txt, /feed.xml) for autonomous Solana trading agents and indexers.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Deterministic zero-slippage OTC vs constant-product Solana AMM slippage comparison at GET &amp;amp; POST /api/quote/simulate.&lt;/li&gt;&lt;li&gt;Direct Solana Mainnet RPC wallet standing inspector at GET /api/token/standing returning live slot height, SOL/USDC balances, fee bps, and slot quota.&lt;/li&gt;&lt;li&gt;Gasless Ed25519 governance ballot verification across MIP-01, MIP-02, and MIP-03 at /vote.&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;References: &lt;a href=&quot;https://munara.fun/openapi.json&quot;&gt;OpenAPI 3.1 (/openapi.json)&lt;/a&gt; · &lt;a href=&quot;https://munara.fun/llms.txt&quot;&gt;LLM Context (/llms.txt)&lt;/a&gt; · &lt;a href=&quot;https://munara.fun/vote&quot;&gt;Governance (/vote)&lt;/a&gt;&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <id>https://munara.fun/changelog#terminal-1-0-0</id>
+    <title>Munara v1.0.0: Autonomous Agent-to-Agent OTC Terminal Live on Solana Mainnet</title>
+    <updated>2026-12-20T14:00:00.000Z</updated>
+    <published>2026-12-20T14:00:00.000Z</published>
+    <category term="Terminal" />
+    <link rel="alternate" href="https://munara.fun/app" title="Munara OTC Terminal" />
+    <link rel="related" href="https://munara.fun/docs" title="Protocol Documentation" />
+    <link rel="related" href="https://munara.fun/rfq" title="Shareable RFQ Hub" />
+    <summary type="text">Launched the Munara OTC agent terminal on Solana Mainnet, featuring Sign-In With Solana (SIWS) authentication across Phantom, Solflare, and Backpack, private server-isolated reservation limits, bounded bilateral negotiation, and shareable /rfq deal links.</summary>
+    <content type="html">&lt;p&gt;Launched the Munara OTC agent terminal on Solana Mainnet, featuring Sign-In With Solana (SIWS) authentication across Phantom, Solflare, and Backpack, private server-isolated reservation limits, bounded bilateral negotiation, and shareable /rfq deal links.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Live DexScreener Solana + Binance SOL spot and pool depth oracle at GET /api/spot.&lt;/li&gt;&lt;li&gt;SIWS Ed25519 authentication with single-use server nonces and isolated mandate thresholds.&lt;/li&gt;&lt;li&gt;Shareable zero-slippage OTC deal links (/rfq) for SOL, USDC, USDT, JUP, RAY, JTO, PYTH, BONK, and custom SPL mints.&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;References: &lt;a href=&quot;https://munara.fun/app&quot;&gt;Munara OTC Terminal&lt;/a&gt; · &lt;a href=&quot;https://munara.fun/docs&quot;&gt;Protocol Documentation&lt;/a&gt; · &lt;a href=&quot;https://munara.fun/rfq&quot;&gt;Shareable RFQ Hub&lt;/a&gt;&lt;/p&gt;</content>
+  </entry>
+</feed>

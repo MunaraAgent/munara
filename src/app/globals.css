@@ -1,0 +1,330 @@
+@import "tailwindcss";
+
+:root {
+  --font-sans: "Space Grotesk";
+  --font-mono: "IBM Plex Mono";
+
+  /* Core Architectural Palette */
+  --obsidian: #0A0B0F;
+  --coal: #11141A;
+  --graphite: #171C24;
+  --ivory: #F2EEE6;
+  --mercury-silver: #C6CBD3;
+  --muted-teal: #4D8B84;
+  --muted-gold: #B08D57;
+
+  /* Semantic Surface & Typography Tokens */
+  --background: #0A0B0F;
+  --background-secondary: #11141A;
+  --surface: #171C24;
+  --surface-elevated: #1D232D;
+  --border: rgba(198, 203, 211, 0.16);
+  --border-subtle: rgba(198, 203, 211, 0.09);
+  --border-strong: rgba(198, 203, 211, 0.34);
+
+  --text-primary: #F2EEE6;
+  --text-secondary: #C6CBD3;
+  --text-muted: #8A919E;
+
+  --accent-silver: #C6CBD3;
+  --accent-teal: #4D8B84;
+  --accent-gold: #B08D57;
+
+  /* Restrained Functional Status Tokens */
+  --success: #4F8F6B;
+  --warning: #B08D57;
+  --error: #A65252;
+  --info: #C6CBD3;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--background);
+  color: var(--text-primary);
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+body {
+  min-height: 100vh;
+  background-color: var(--background);
+  color: var(--text-primary);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: rgba(242, 238, 230, 0.18);
+  color: #F2EEE6;
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Precision architectural grid background */
+.arch-grid {
+  background-image:
+    linear-gradient(to right, rgba(198, 203, 211, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(198, 203, 211, 0.028) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+/* Accessible focus outlines: crisp Ivory hairline */
+:focus-visible {
+  outline: 1.5px solid var(--ivory);
+  outline-offset: 2px;
+}
+
+/* ============================================================================
+   Munara ARCHITECTURAL TERMINAL DESIGN SYSTEM
+   Monochromatic Obsidian / Coal / Graphite / Ivory / Mercury Silver foundation.
+   Zero neon glows, zero decorative gradients.
+   ============================================================================ */
+
+@keyframes termFadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes termDashFlow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.term-page-enter {
+  animation: termFadeIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.term-stagger-1 {
+  animation: termFadeIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) 0.03s both;
+}
+.term-stagger-2 {
+  animation: termFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both;
+}
+.term-stagger-3 {
+  animation: termFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) 0.09s both;
+}
+
+/* Architectural Coal/Graphite Panel with subtle corner registration ticks */
+.term-card {
+  position: relative;
+  border: 1px solid var(--border);
+  background-color: var(--coal);
+  box-shadow: inset 0 1px 0 0 rgba(242, 238, 230, 0.035);
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.term-card::before,
+.term-card::after {
+  content: "";
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  pointer-events: none;
+  opacity: 0.45;
+  transition: opacity 0.18s ease, border-color 0.18s ease;
+}
+
+.term-card::before {
+  top: -1px;
+  left: -1px;
+  border-top: 1px solid var(--mercury-silver);
+  border-left: 1px solid var(--mercury-silver);
+}
+
+.term-card::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 1px solid var(--mercury-silver);
+  border-right: 1px solid var(--mercury-silver);
+}
+
+.term-card:hover {
+  border-color: rgba(198, 203, 211, 0.26);
+}
+
+.term-card:hover::before,
+.term-card:hover::after {
+  opacity: 0.85;
+  border-color: var(--ivory);
+}
+
+/* Pending-negotiation / pending-settlement panel accent (restrained Muted Gold border only) */
+.term-card-pending,
+.term-card-gold {
+  border-color: rgba(176, 141, 87, 0.4);
+  background-color: var(--coal);
+}
+
+.term-card-pending:hover,
+.term-card-gold:hover {
+  border-color: rgba(176, 141, 87, 0.62);
+}
+
+.term-card-pending::before,
+.term-card-pending::after,
+.term-card-gold::before,
+.term-card-gold::after {
+  border-color: var(--muted-gold);
+}
+
+/* Settled / confirmed panel accent (restrained green border only) */
+.term-card-settled {
+  border-color: rgba(79, 143, 107, 0.42);
+  background-color: var(--coal);
+}
+
+.term-card-settled::before,
+.term-card-settled::after {
+  border-color: var(--success);
+}
+
+.term-scan-overlay {
+  position: relative;
+}
+
+.term-dash-animate {
+  stroke-dasharray: 5 7;
+  animation: termDashFlow 1.8s linear infinite;
+}
+
+/* ============================================================================
+   SHARED INTERACTION CONTROLS (Ivory & Mercury Silver Primary/Secondary)
+   ============================================================================ */
+
+.term-btn-primary,
+.term-btn-glow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid var(--ivory);
+  background-color: var(--ivory);
+  color: var(--obsidian);
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+}
+
+.term-btn-primary:hover:not(:disabled),
+.term-btn-glow:hover:not(:disabled) {
+  background-color: #FFFFFF;
+  border-color: #FFFFFF;
+}
+
+.term-btn-primary:disabled,
+.term-btn-glow:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.term-btn-secondary,
+.term-btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid rgba(198, 203, 211, 0.24);
+  background-color: var(--graphite);
+  color: var(--ivory);
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+}
+
+.term-btn-secondary:hover:not(:disabled),
+.term-btn-gold:hover:not(:disabled) {
+  background-color: var(--surface-elevated);
+  border-color: var(--ivory);
+  color: #FFFFFF;
+}
+
+.term-btn-secondary:disabled,
+.term-btn-gold:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.term-input {
+  width: 100%;
+  border: 1px solid rgba(198, 203, 211, 0.18);
+  background-color: var(--obsidian);
+  color: var(--ivory);
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.term-input::placeholder {
+  color: var(--text-muted);
+}
+
+.term-input:hover:not(:disabled) {
+  border-color: rgba(198, 203, 211, 0.32);
+}
+
+.term-input:focus {
+  outline: none;
+  border-color: var(--ivory);
+  background-color: #0D0F14;
+}
+
+.term-tab {
+  border: 1px solid rgba(198, 203, 211, 0.14);
+  background-color: var(--coal);
+  color: var(--text-muted);
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.term-tab:hover {
+  border-color: rgba(198, 203, 211, 0.3);
+  color: var(--ivory);
+}
+
+.term-tab-active {
+  border: 1px solid var(--ivory);
+  background-color: var(--graphite);
+  color: var(--ivory);
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}

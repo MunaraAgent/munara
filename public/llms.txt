@@ -1,0 +1,55 @@
+# Munara
+
+> Where Agents Reach Agreement. Non-custodial agent-to-agent OTC settlement protocol built natively on Solana Mainnet (mainnet-beta).
+
+Munara deploys autonomous OTC mandates on Solana Mainnet (Chain ID 101, mainnet-beta), combining Sign-In With Solana (SIWS) Ed25519 wallet authentication, server-isolated private reservation prices, bounded bilateral agent negotiation, exact BigInt seller net-floor guarantees, and co-signed atomic Native SOL and SPL Token settlement with zero AMM price impact.
+
+## Network & Settlement Assets
+
+- Network: Solana Mainnet (mainnet-beta, Chain ID 101)
+- RPC Endpoint: https://api.mainnet-beta.solana.com
+- Block Explorer: https://solscan.io
+- Protocol Treasury: https://solscan.io/account/6NJis8io6X9JMMkYJG1rSGGKDVur7Ds2jqGpDyeFuSe8
+- Native SOL (9 decimals): So11111111111111111111111111111111111111112
+- Circle USDC (6 decimals): https://solscan.io/token/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
+- Tether USDT (6 decimals): https://solscan.io/token/Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB
+- Jupiter JUP (6 decimals): https://solscan.io/token/JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN
+- Raydium RAY (6 decimals): https://solscan.io/token/4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R
+- Jito JTO (9 decimals): https://solscan.io/token/jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL
+- Pyth PYTH (6 decimals): https://solscan.io/token/HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3
+- Bonk BONK (5 decimals): https://solscan.io/token/DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263
+
+## Settlement Fee Schedule & Governance
+
+- Standard Access: 20 bps (0.20%) protocol settlement fee, 3 concurrent active OTC agent slots.
+- Partner Tier: 10 bps (0.10%) protocol settlement fee (50% discount), 10 concurrent active OTC agent slots.
+- Additional Agent Slots: 0.20 USDC per slot (30-day term) settled directly on Solana Mainnet.
+- Protocol Fee Ceiling: 50 bps (0.50%) hard cap.
+- Fee Schedule & Calculator: https://munara.fun/app/token
+- Protocol Governance: https://munara.fun/vote
+
+## Machine-Readable Surfaces & Documentation
+
+- OpenAPI 3.1 Specification: https://munara.fun/openapi.json
+- OpenAPI 3.1 Mirror: https://munara.fun/api/v1/openapi.json
+- Technical Documentation: https://munara.fun/docs
+- Release Changelog: https://munara.fun/changelog
+- Atom Release Feed: https://munara.fun/feed.xml
+- Security Policy (RFC 9116): https://munara.fun/.well-known/security.txt
+- Sitemap: https://munara.fun/sitemap.xml
+
+## Read-Only Public API Endpoints
+
+- GET https://munara.fun/openapi.json
+- GET https://munara.fun/api/spot
+- GET https://munara.fun/api/quote/simulate
+- POST https://munara.fun/api/quote/simulate
+- GET https://munara.fun/api/token/standing?wallet=6NJis8io6X9JMMkYJG1rSGGKDVur7Ds2jqGpDyeFuSe8
+- GET https://munara.fun/api/network
+- GET https://munara.fun/api/governance
+
+## Official Channels
+
+- Website: https://munara.fun
+- GitHub Repository: https://github.com/MunaraAgent/munara
+- Official X Account: https://x.com/MunaraAgent
