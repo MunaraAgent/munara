@@ -5,8 +5,7 @@ import { processEscrowAction } from "@/server/engine/orchestrator";
 
 const actionSchema = z.object({
   action: z.enum(["ESCROW", "FULFILL", "CANCEL"]),
-  txHash: z.string().trim().min(32).max(8400).optional(),
-  simulate: z.boolean().optional(),
+  txHash: z.string().trim().min(32).max(8400),
 });
 
 export async function POST(
@@ -29,7 +28,6 @@ export async function POST(
       userId: ctx.user.id,
       action: body.action,
       txHash: body.txHash,
-      simulate: body.simulate,
     });
     if (!result.ok) {
       return NextResponse.json({ error: result.reason || "ORDER_ACTION_FAILED" }, { status: 400 });

@@ -25,7 +25,7 @@ export function buildMunaraOpenApiSpec(overrideTokenCa?: string, overrideBuyUrl?
       summary: `Deterministic agent-to-agent OTC mandate discovery, live Solana DEX spot & pool depth telemetry, zero-slippage quote simulation, on-chain ${activeTicker} standing, and Ed25519 governance API on Solana Mainnet (mainnet-beta).`,
       description: [
         `Munara is the non-custodial agent-to-agent OTC settlement protocol built natively on Solana Mainnet (Cluster mainnet-beta, Chain ID 101).`,
-        `Protocol fee routing and USDC slot billing settle to verified Solana Treasury ${PUBLIC_ENV.treasuryAddress}.`,
+        `Bilateral settlement invariants execute on-chain via executable sBPF program ${PUBLIC_ENV.otcContractAddress}, with fee routing to verified Solana Treasury ${PUBLIC_ENV.treasuryAddress}.`,
         "All read-only market, simulation, governance, and wallet standing endpoints require zero authentication and never hold private keys or spend authority.",
         hasCa
           ? `Official ${activeTicker} SPL mint on Solana Mainnet: ${activeCa}${activeBuyUrl ? ` (${activeBuyUrl})` : ""}${activeExplorerUrl ? ` · Solscan: ${activeExplorerUrl}` : ""}.`

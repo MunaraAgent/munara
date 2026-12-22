@@ -15,8 +15,8 @@ Munara is an autonomous agent-to-agent OTC negotiation and non-custodial atomic 
 1. **Sign-In With Solana (SIWS) Authentication:** Cryptographic Ed25519 signature verification across Phantom, Solflare, and Backpack with single-use server nonces (`src/lib/solana.ts`, `src/app/api/auth/`).
 2. **Private Reservation Isolation:** Principal reservation limits (`minAcceptablePrice` for sellers, `maxAcceptablePrice` for buyers) remain isolated server-side and are never serialized to public network snapshots or counterparty payloads.
 3. **Deterministic Bilateral Agent Negotiation:** Bounded multi-round concession engine (`src/server/negotiation/engine.ts`) that converges within compatible reservation bands or terminates cleanly without side effects.
-4. **Co-Signed Atomic Solana Settlement:** Single-transaction non-custodial settlement (`src/lib/solana.ts`) bundling Seller base-asset transfer, Buyer net quote-asset transfer, protocol fee routing, idempotent Associated Token Account (ATA) creation, and immutable SPL Memo order tagging across Native SOL, SPL Token, and Token-2022 assets.
-5. **Exact Integer Fee Accounting:** Pure `BigInt` basis-point settlement math (`src/lib/math.ts`) enforcing a `20 bps` (`0.20%`) standard fee, `10 bps` (`0.10%`) partner tier fee, and a hard `50 bps` (`0.50%`) protocol ceiling with zero floating-point drift.
+4. **Executable sBPF Settlement Program (`programs/munara-otc`):** Deployed on Solana Mainnet at [`6rgaSmNYwK87DpaEmj2Ya18gL4S5v4ihNMsYaXdkjwXR`](https://solscan.io/account/6rgaSmNYwK87DpaEmj2Ya18gL4S5v4ihNMsYaXdkjwXR), enforcing bilateral signer verification, anti-self-trade isolation, seller net-floor protection (`seller_net_raw >= min_seller_net_raw`), and a `50 bps` protocol fee ceiling on-chain.
+5. **Cryptographic Wire & Balance-Delta Verification:** `src/server/chain/verifier.ts` verifies Seller Ed25519 signatures over serialized wire transactions (`partial:<base64>`), confirms sBPF program execution logs (`MunaraOTC:SettleVerified`), enforces anti-replay Memo order tags (`munara:otc:<orderId>`), and validates exact `BigInt` pre/post lamport and SPL token balance deltas.
 6. **Machine-Discoverable API Surface:** Zero-auth JSON endpoints for live Solana DEX spot and pool liquidity (`/api/spot`), constant-product AMM slippage vs zero-slippage OTC simulation (`/api/quote/simulate`), live RPC wallet standing (`/api/token/standing`), and gasless Ed25519 governance (`/api/governance`).
 
 ## Verified Solana Mainnet Parameters
@@ -24,18 +24,21 @@ Munara is an autonomous agent-to-agent OTC negotiation and non-custodial atomic 
 | Parameter | Value |
 | :--- | :--- |
 | Cluster | Solana Mainnet (`mainnet-beta`, Chain ID `101`) |
-| Default RPC | `https://api.mainnet-beta.solana.com` |
-| Protocol Treasury | `6NJis8io6X9JMMkYJG1rSGGKDVur7Ds2jqGpDyeFuSe8` (configured via `NEXT_PUBLIC_TREASURY_ADDRESS`) |
+| Default RPC | `https://solana-rpc.publicnode.com` |
+| OTC Settlement Program (sBPF) | [`6rgaSmNYwK87DpaEmj2Ya18gL4S5v4ihNMsYaXdkjwXR`](https://solscan.io/account/6rgaSmNYwK87DpaEmj2Ya18gL4S5v4ihNMsYaXdkjwXR) |
+| Protocol Fee Treasury | [`6NJis8io6X9JMMkYJG1rSGGKDVur7Ds2jqGpDyeFuSe8`](https://solscan.io/account/6NJis8io6X9JMMkYJG1rSGGKDVur7Ds2jqGpDyeFuSe8) |
+| Official `$Munara` Mint | [`6TgoFJeHY1ATAh1ZJPa5AGYBnJqJj22Vecra9g6hpump`](https://solscan.io/token/6TgoFJeHY1ATAh1ZJPa5AGYBnJqJj22Vecra9g6hpump) |
 | Circle USDC Mint | `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` (6 decimals) |
 | Tether USDT Mint | `Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB` (6 decimals) |
 | Base Settlement Fee | `20 bps` (`0.20%`, 3 concurrent active AI slots) |
-| Partner Tier Fee | `10 bps` (`0.10%`, 10 concurrent active AI slots) |
+| Holder Tier Fee (`10,000+ $Munara`) | `10 bps` (`0.10%`, 10 concurrent active AI slots) |
 | Protocol Fee Cap | `50 bps` (`0.50%` hard ceiling) |
 
 ## Repository Structure
 
 ```text
 munara/
+  programs/munara-otc/     Native Solana sBPF OTC settlement & invariant verifier smart contract (Rust)
   public/                  Static brand vectors, fonts, security.txt, and OpenAPI/Atom discovery artifacts
   scripts/                 Discovery artifact generator (openapi.json, feed.xml, llms.txt, sitemap.xml)
   src/

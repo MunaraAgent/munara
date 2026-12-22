@@ -2,6 +2,8 @@ import { z } from "zod";
 import { isValidLaunchContract, resolveLiveTokenConfig } from "@/config/token";
 import { isValidSolanaAddress } from "@/lib/solana";
 
+export const MunaraOtcProgramAddress = "6rgaSmNYwK87DpaEmj2Ya18gL4S5v4ihNMsYaXdkjwXR";
+
 export const SOLANA_MAINNET_DEFAULTS = {
   chainId: 101,
   chainIdStr: "101",
@@ -9,8 +11,8 @@ export const SOLANA_MAINNET_DEFAULTS = {
   rpcUrl: "https://solana-rpc.publicnode.com",
   fallbackRpcUrl: "https://api.mainnet-beta.solana.com",
   explorerUrl: "https://solscan.io",
-  otcContractAddress: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
-  slotPaymentContractAddress: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+  otcContractAddress: MunaraOtcProgramAddress,
+  slotPaymentContractAddress: MunaraOtcProgramAddress,
   slotPaymentTokenAddress: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", // Solana Mainnet USDC (6 decimals)
   treasuryAddress: "6NJis8io6X9JMMkYJG1rSGGKDVur7Ds2jqGpDyeFuSe8",
   protocolLiquidityDeskAddress: "",
@@ -130,6 +132,7 @@ export interface RuntimeDiagnostics {
   explorerUrl: string | null;
   otcContractAddress: string | null;
   slotPaymentContractAddress: string | null;
+  protocolTreasuryAddress: string | null;
 }
 
 export function getRuntimeDiagnostics(): RuntimeDiagnostics {
@@ -143,12 +146,30 @@ export function getRuntimeDiagnostics(): RuntimeDiagnostics {
   const chainConfigured = Boolean(
     Number.isFinite(parsedChainId) && parsedChainId > 0 && env.NEXT_PUBLIC_RPC_URL
   );
-  const otcContractConfigured = Boolean(env.PROTOCOL_TREASURY_ADDRESS);
+  const resolvedOtcProgram = (
+    env.NEXT_PUBLIC_OTC_CONTRACT_ADDRESS || SOLANA_MAINNET_DEFAULTS.otcContractAddress
+  ).trim();
+  const resolvedSlotProgram = (
+    env.NEXT_PUBLIC_SLOT_PAYMENT_CONTRACT_ADDRESS ||
+    SOLANA_MAINNET_DEFAULTS.slotPaymentContractAddress
+  ).trim();
+  const resolvedTreasury = (
+    env.PROTOCOL_TREASURY_ADDRESS || SOLANA_MAINNET_DEFAULTS.treasuryAddress
+  ).trim();
+
+  const otcContractConfigured = Boolean(
+    isValidSolanaAddress(resolvedOtcProgram) &&
+      resolvedOtcProgram !== "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" &&
+      resolvedOtcProgram !== resolvedTreasury
+  );
   const slotPaymentContractConfigured = Boolean(
-    env.PROTOCOL_TREASURY_ADDRESS && env.AGENT_SLOT_PAYMENT_TOKEN_ADDRESS
+    isValidSolanaAddress(resolvedSlotProgram) &&
+      resolvedSlotProgram !== "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" &&
+      resolvedSlotProgram !== resolvedTreasury &&
+      isValidSolanaAddress(env.AGENT_SLOT_PAYMENT_TOKEN_ADDRESS)
   );
   const intpTokenConfigured = Boolean(env.NEXT_PUBLIC_INTP_TOKEN_ADDRESS && chainConfigured);
-  const treasuryConfigured = Boolean(env.PROTOCOL_TREASURY_ADDRESS);
+  const treasuryConfigured = Boolean(isValidSolanaAddress(resolvedTreasury));
   const openRouterConfigured = Boolean(
     env.AI_PROVIDER === "openrouter" && env.AI_API_KEY && env.AI_MODEL
   );
@@ -165,11 +186,12 @@ export function getRuntimeDiagnostics(): RuntimeDiagnostics {
     slotPaymentContractConfigured,
     intpTokenConfigured,
     treasuryConfigured,
-    isSimulationMode: !(chainConfigured && treasuryConfigured),
+    isSimulationMode: false,
     chainId: chainConfigured ? parsedChainId : SOLANA_MAINNET_DEFAULTS.chainId,
     chainLabel: "Solana Mainnet (mainnet-beta)",
     explorerUrl: env.NEXT_PUBLIC_EXPLORER_URL || SOLANA_MAINNET_DEFAULTS.explorerUrl,
-    otcContractAddress: env.NEXT_PUBLIC_OTC_CONTRACT_ADDRESS || null,
-    slotPaymentContractAddress: env.NEXT_PUBLIC_SLOT_PAYMENT_CONTRACT_ADDRESS || null,
+    otcContractAddress: resolvedOtcProgram,
+    slotPaymentContractAddress: resolvedSlotProgram,
+    protocolTreasuryAddress: resolvedTreasury,
   };
 }

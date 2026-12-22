@@ -9,8 +9,7 @@ import {
 
 const confirmSchema = z.object({
   paymentIntentId: z.string().uuid(),
-  txHash: z.string().trim().refine(isValidSolanaSignature, "Invalid Solana tx signature").optional(),
-  simulate: z.boolean().optional(),
+  txHash: z.string().trim().refine(isValidSolanaSignature, "Invalid Solana tx signature"),
 });
 
 export async function POST() {
@@ -44,7 +43,6 @@ export async function PUT(req: NextRequest) {
       paymentIntentId: body.paymentIntentId,
       userId: ctx.user.id,
       txHash: body.txHash,
-      simulate: body.simulate,
     });
     if (!res.ok) {
       return NextResponse.json({ error: res.reason || "CONFIRM_FAILED" }, { status: 400 });

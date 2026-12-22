@@ -9,7 +9,11 @@ import {
   partialSignSolanaTransactionBase64,
 } from "@/lib/contracts";
 import { formatTokenUnits } from "@/lib/math";
-import { connectSolanaProvider, getPreferredSolanaProvider } from "@/lib/solana";
+import {
+  connectSolanaProvider,
+  getPreferredSolanaProvider,
+  signSolanaUtf8Message,
+} from "@/lib/solana";
 import { shortenAddress } from "@/lib/tokens";
 import type { AgreementRecord, OrderRecord } from "@/lib/types";
 import {
@@ -38,7 +42,6 @@ export default function DealsPage() {
 
   const agreements = (workspace?.agreements ?? []).filter((a) => a.status !== "Cancelled");
   const orders = (workspace?.orders ?? []).filter((o) => o.status !== "Cancelled");
-  const isSimMode = workspace?.diagnostics.isSimulationMode ?? false;
   const treasuryAddress = SOLANA_MAINNET_DEFAULTS.treasuryAddress;
 
   const handleApproveAgreement = async (agreement: AgreementRecord) => {
@@ -66,75 +69,81 @@ export default function DealsPage() {
 
   const handleOrderAction = async (
     order: OrderRecord,
-    action: "ESCROW" | "FULFILL" | "CANCEL",
-    simulate: boolean
+    action: "ESCROW" | "FULFILL" | "CANCEL"
   ) => {
     setBusyKey(`${action}:${order.id}`);
     setStepProgress(null);
     try {
+      const provider = activeProvider || getPreferredSolanaProvider();
+      if (!provider) {
+        pushToast("error", "Solana browser wallet not detected (Phantom, Solflare, or Backpack).");
+        return;
+      }
+
+      const connectedAddress = await connectSolanaProvider(provider);
+      if (connectedAddress.trim() !== user.walletAddress.trim()) {
+        pushToast(
+          "error",
+          `Connected wallet (${shortenAddress(connectedAddress)}) differs from signed-in session (${shortenAddress(user.walletAddress)}). Switch account in your wallet first.`
+        );
+        return;
+      }
+
       let txHash: string | undefined;
 
-      if (!simulate && action !== "CANCEL") {
-        const provider = activeProvider || getPreferredSolanaProvider();
-        if (!provider) {
-          pushToast("error", "Solana browser wallet not detected (Phantom, Solflare, or Backpack).");
-          return;
-        }
+      if (action === "ESCROW") {
+        setStepProgress(
+          `Building atomic co-signed Solana swap for ${formatTokenUnits(order.baseAmountRaw, order.baseTokenDecimals)} ${order.baseTokenSymbol}…`
+        );
+        const { tx } = await buildSolanaAtomicOtcTransaction({
+          orderId: order.id,
+          sellerAddress: order.sellerWallet,
+          buyerAddress: order.buyerWallet,
+          treasuryAddress,
+          baseTokenAddress: order.baseTokenAddress,
+          baseTokenDecimals: order.baseTokenDecimals,
+          quantityRaw: BigInt(order.baseAmountRaw),
+          quoteTokenAddress: order.quoteTokenAddress,
+          quoteTokenDecimals: order.quoteTokenDecimals,
+          sellerNetRaw: BigInt(order.sellerNetRaw),
+          protocolFeeRaw: BigInt(order.protocolFeeRaw),
+          minSellerNetRaw: BigInt(order.minSellerNetRaw),
+          appliedFeeBps: order.appliedFeeBps,
+          feePayerRole: "BUYER",
+        });
 
-        const connectedAddress = await connectSolanaProvider(provider);
-        if (connectedAddress.trim() !== user.walletAddress.trim()) {
+        setStepProgress("Awaiting Seller partial signature in Solana wallet…");
+        const partialBase64 = await partialSignSolanaTransactionBase64(provider, tx);
+        txHash = `partial:${partialBase64}`;
+      } else if (action === "FULFILL") {
+        const partialStored = order.onchainOrderId || order.escrowTxHash || "";
+        if (!partialStored.startsWith("partial:")) {
           pushToast(
             "error",
-            `Connected wallet (${shortenAddress(connectedAddress)}) differs from signed-in session (${shortenAddress(user.walletAddress)}). Switch account in your wallet first.`
+            "Seller must stage their partial signature before Buyer can co-sign and broadcast."
           );
           return;
         }
+        const partialTxBase64 = partialStored.slice("partial:".length).trim();
 
-        if (action === "ESCROW") {
-          setStepProgress(
-            `Building atomic co-signed Solana swap for ${formatTokenUnits(order.baseAmountRaw, order.baseTokenDecimals)} ${order.baseTokenSymbol}…`
-          );
-          const { tx } = await buildSolanaAtomicOtcTransaction({
-            orderId: order.id,
-            sellerAddress: order.sellerWallet,
-            buyerAddress: order.buyerWallet,
-            treasuryAddress,
-            baseTokenAddress: order.baseTokenAddress,
-            baseTokenDecimals: order.baseTokenDecimals,
-            quantityRaw: BigInt(order.baseAmountRaw),
-            quoteTokenAddress: order.quoteTokenAddress,
-            quoteTokenDecimals: order.quoteTokenDecimals,
-            sellerNetRaw: BigInt(order.sellerNetRaw),
-            protocolFeeRaw: BigInt(order.protocolFeeRaw),
-            feePayerRole: "BUYER",
-          });
-
-          setStepProgress("Awaiting Seller partial signature in Solana wallet…");
-          const partialBase64 = await partialSignSolanaTransactionBase64(provider, tx);
-          txHash = `partial:${partialBase64}`;
-        } else if (action === "FULFILL") {
-          const partialStored = order.onchainOrderId || order.escrowTxHash || "";
-          if (!partialStored.startsWith("partial:")) {
-            pushToast(
-              "error",
-              "Seller must stage their partial signature before Buyer can co-sign and broadcast."
-            );
-            return;
-          }
-          const partialTxBase64 = partialStored.slice("partial:".length).trim();
-
-          setStepProgress("Co-signing & broadcasting atomic swap on Solana Mainnet…");
-          txHash = await cosignAndBroadcastSolanaTransaction({
-            provider,
-            partialTxBase64,
-          });
-        }
+        setStepProgress("Co-signing & broadcasting atomic swap on Solana Mainnet…");
+        txHash = await cosignAndBroadcastSolanaTransaction({
+          provider,
+          partialTxBase64,
+        });
+      } else {
+        setStepProgress("Signing Ed25519 order cancellation in Solana wallet…");
+        const cancelSig = await signSolanaUtf8Message(
+          provider,
+          `munara:cancel:${order.id}`
+        );
+        txHash = `cancelSig:${cancelSig}`;
       }
 
       const res = await fetch(`/api/orders/${order.id}/action`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, txHash, simulate }),
+        body: JSON.stringify({ action, txHash }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -292,7 +301,7 @@ export default function DealsPage() {
                           <button
                             type="button"
                             disabled={busyKey !== null}
-                            onClick={() => void handleOrderAction(ord, "ESCROW", isSimMode)}
+                            onClick={() => void handleOrderAction(ord, "ESCROW")}
                             className="term-btn-primary px-5 py-2.5"
                           >
                             <span>
@@ -307,7 +316,7 @@ export default function DealsPage() {
                           <button
                             type="button"
                             disabled={busyKey !== null}
-                            onClick={() => void handleOrderAction(ord, "FULFILL", isSimMode)}
+                            onClick={() => void handleOrderAction(ord, "FULFILL")}
                             className="term-btn-primary px-5 py-2.5"
                           >
                             <span>
@@ -320,7 +329,7 @@ export default function DealsPage() {
                           <button
                             type="button"
                             disabled={busyKey !== null}
-                            onClick={() => void handleOrderAction(ord, "CANCEL", isSimMode)}
+                            onClick={() => void handleOrderAction(ord, "CANCEL")}
                             className="term-btn-secondary px-3.5 py-2 text-xs"
                           >
                             Cancel Order
@@ -518,7 +527,7 @@ export default function DealsPage() {
                         <button
                           type="button"
                           disabled={busyKey !== null}
-                          onClick={() => void handleOrderAction(ord, "ESCROW", isSimMode)}
+                          onClick={() => void handleOrderAction(ord, "ESCROW")}
                           className="term-btn-primary px-5 py-2.5"
                         >
                           <span>
@@ -533,7 +542,7 @@ export default function DealsPage() {
                         <button
                           type="button"
                           disabled={busyKey !== null}
-                          onClick={() => void handleOrderAction(ord, "FULFILL", isSimMode)}
+                          onClick={() => void handleOrderAction(ord, "FULFILL")}
                           className="term-btn-primary px-5 py-2.5"
                         >
                           <span>
@@ -548,7 +557,7 @@ export default function DealsPage() {
                         <button
                           type="button"
                           disabled={busyKey !== null}
-                          onClick={() => void handleOrderAction(ord, "CANCEL", isSimMode)}
+                          onClick={() => void handleOrderAction(ord, "CANCEL")}
                           className="border border-[var(--border)] bg-[#0A0B0F] px-3.5 py-2 font-mono-tech text-xs uppercase tracking-wider text-[var(--text-muted)] hover:border-[var(--error)] hover:text-[#E6C5C5] transition-colors"
                         >
                           Cancel Order

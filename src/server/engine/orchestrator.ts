@@ -19,7 +19,13 @@ import {
   type TradeRecord,
 } from "@/lib/types";
 import { generateNegotiationTurn } from "@/server/ai/openrouter";
-import { verifyEscrowTxOnChain, verifySlotPaymentOnChain } from "@/server/chain/verifier";
+import {
+  type ExpectedOtcOrderVerification,
+  verifyAtomicOtcSettlementOnChain,
+  verifyOrderCancelAuthorization,
+  verifySlotPaymentOnChain,
+  verifyStagedOtcWireTransaction,
+} from "@/server/chain/verifier";
 import { getSupabaseAdmin, mapAgent, readLocalSnapshot, repo, withLocalTx } from "@/server/db/store";
 
 /**
@@ -1367,70 +1373,135 @@ export async function approveAgreement(params: {
 }
 
 /**
- * Executes or verifies an OTC Escrow step (ESCROW deposit by seller, FULFILL settlement by buyer, or CANCEL by seller).
- * Live chains require verified on-chain receipts; simulation mode is explicitly flagged.
+ * Executes and cryptographically verifies an OTC settlement step on Solana Mainnet (`mainnet-beta`):
+ * - `ESCROW`: verifies Seller's Ed25519 signature over the serialized atomic swap transaction + Munara OTC Program instruction.
+ * - `FULFILL`: verifies the co-signed atomic swap confirmed on Solana Mainnet with Munara OTC Program execution + exact BigInt asset deltas.
+ * - `CANCEL`: verifies Seller's Ed25519 cancellation signature (`munara:cancel:<orderId>`) prior to fulfillment.
  */
 export async function processEscrowAction(params: {
   orderId: string;
   userId: string;
   action: "ESCROW" | "FULFILL" | "CANCEL";
   txHash?: string;
-  simulate?: boolean;
 }): Promise<{
   ok: boolean;
   reason?: string;
   order?: OrderRecord;
   trade?: TradeRecord;
 }> {
-  const diag = getRuntimeDiagnostics();
   const env = getServerEnv();
   const nowIso = new Date().toISOString();
+  const treasuryAddress = (
+    env.PROTOCOL_TREASURY_ADDRESS || SOLANA_MAINNET_DEFAULTS.treasuryAddress
+  ).trim();
 
-  // Never allow simulation flag when live chain + contract are configured
-  const useSimulation = Boolean(params.simulate && diag.isSimulationMode);
-  if (!useSimulation && !params.txHash && params.action !== "CANCEL") {
-    return { ok: false, reason: "TX_HASH_REQUIRED_FOR_ONCHAIN_VERIFICATION" };
+  if (!params.txHash || !params.txHash.trim()) {
+    return {
+      ok: false,
+      reason:
+        params.action === "CANCEL"
+          ? "CANCEL_SIGNATURE_REQUIRED"
+          : "TX_PROOF_REQUIRED_FOR_ONCHAIN_VERIFICATION",
+    };
   }
+
+  // Load order first so verification checks exact bilateral wallets, mints, and BigInt amounts
+  const sb = getSupabaseAdmin();
+  let targetOrder: OrderRecord | null = null;
+  if (sb) {
+    const { data: ordRow } = await sb
+      .from("orders")
+      .select("*")
+      .eq("id", params.orderId)
+      .maybeSingle();
+    if (ordRow) targetOrder = mapOrder(ordRow);
+  } else {
+    const snap = await readLocalSnapshot();
+    targetOrder = snap.orders.find((o) => o.id === params.orderId) ?? null;
+  }
+
+  if (!targetOrder) {
+    return { ok: false, reason: "ORDER_NOT_FOUND" };
+  }
+
+  const expectedOrder: ExpectedOtcOrderVerification = {
+    orderId: targetOrder.id,
+    sellerWallet: targetOrder.sellerWallet,
+    buyerWallet: targetOrder.buyerWallet,
+    treasuryAddress,
+    baseTokenAddress: targetOrder.baseTokenAddress,
+    baseAmountRaw: BigInt(targetOrder.baseAmountRaw),
+    quoteTokenAddress: targetOrder.quoteTokenAddress,
+    sellerNetRaw: BigInt(targetOrder.sellerNetRaw),
+    protocolFeeRaw: BigInt(targetOrder.protocolFeeRaw),
+    minSellerNetRaw: BigInt(targetOrder.minSellerNetRaw),
+    appliedFeeBps: targetOrder.appliedFeeBps,
+  };
 
   let verifiedBlock = Math.floor(Date.now() / 1000);
   let verifiedOnchainOrderId: string | undefined;
   let verifiedEscrowContract: string | undefined;
-  let finalTxHash =
-    params.txHash ||
-    (params.action === "CANCEL"
-      ? `cancel:${crypto.randomUUID()}`
-      : `sim:${crypto.randomBytes(24).toString("hex")}`);
+  const rawProof = params.txHash.trim();
 
-  if (!useSimulation && params.txHash) {
-    const check = await verifyEscrowTxOnChain({
-      txHash: params.txHash,
-      expectedType:
-        params.action === "ESCROW"
-          ? "ESCROW_CREATE"
-          : params.action === "FULFILL"
-          ? "ESCROW_FULFILL"
-          : "ESCROW_CANCEL",
+  if (params.action === "ESCROW") {
+    if (targetOrder.sellerUserId !== params.userId) {
+      return { ok: false, reason: "ONLY_SELLER_CAN_ESCROW" };
+    }
+    const check = rawProof.startsWith("partial:")
+      ? await verifyStagedOtcWireTransaction({
+          partialPayload: rawProof,
+          order: expectedOrder,
+        })
+      : await verifyAtomicOtcSettlementOnChain({
+          txHash: rawProof,
+          order: expectedOrder,
+        });
+    if (!check.verified) {
+      return { ok: false, reason: check.reason || "ESCROW_VERIFICATION_FAILED" };
+    }
+    if ("blockNumber" in check && typeof check.blockNumber === "number") {
+      verifiedBlock = check.blockNumber;
+    }
+    verifiedOnchainOrderId = check.onchainOrderId;
+    verifiedEscrowContract = check.escrowContractAddress;
+  } else if (params.action === "FULFILL") {
+    if (targetOrder.buyerUserId !== params.userId) {
+      return { ok: false, reason: "ONLY_DESIGNATED_BUYER_CAN_FULFILL" };
+    }
+    const check = await verifyAtomicOtcSettlementOnChain({
+      txHash: rawProof,
+      order: expectedOrder,
     });
     if (!check.verified) {
-      return { ok: false, reason: check.reason || "ONCHAIN_VERIFICATION_FAILED" };
+      return { ok: false, reason: check.reason || "SETTLEMENT_VERIFICATION_FAILED" };
     }
     verifiedBlock = check.blockNumber ?? verifiedBlock;
     verifiedOnchainOrderId = check.onchainOrderId;
     verifiedEscrowContract = check.escrowContractAddress;
-    finalTxHash = params.txHash;
+  } else {
+    if (targetOrder.sellerUserId !== params.userId) {
+      return { ok: false, reason: "ONLY_SELLER_CAN_CANCEL" };
+    }
+    const cancelCheck = await verifyOrderCancelAuthorization({
+      proof: rawProof,
+      orderId: targetOrder.id,
+      sellerWallet: targetOrder.sellerWallet,
+    });
+    if (!cancelCheck.verified) {
+      return { ok: false, reason: cancelCheck.reason || "CANCEL_VERIFICATION_FAILED" };
+    }
   }
 
   return withLocalOrSupabaseOrderAction({
     orderId: params.orderId,
     userId: params.userId,
     action: params.action,
-    txHash: finalTxHash,
+    txHash: rawProof,
     blockNumber: verifiedBlock,
     onchainOrderId: verifiedOnchainOrderId,
     escrowContractAddress: verifiedEscrowContract,
-    isSimulation: useSimulation,
-    treasuryAddress:
-      env.PROTOCOL_TREASURY_ADDRESS || SOLANA_MAINNET_DEFAULTS.treasuryAddress,
+    isSimulation: false,
+    treasuryAddress,
     nowIso,
   });
 }
@@ -1835,7 +1906,6 @@ export async function confirmSlotPurchasePayment(params: {
   paymentIntentId: string;
   userId: string;
   txHash?: string;
-  simulate?: boolean;
 }): Promise<{
   ok: boolean;
   reason?: string;
@@ -1843,14 +1913,13 @@ export async function confirmSlotPurchasePayment(params: {
   entitlement?: AgentSlotEntitlementRecord;
 }> {
   const env = getServerEnv();
-  const diag = getRuntimeDiagnostics();
   const sb = getSupabaseAdmin();
-  const useSim = Boolean(params.simulate && !diag.slotPaymentContractConfigured);
 
-  if (!useSim && !params.txHash) {
+  if (!params.txHash || !params.txHash.trim()) {
     return { ok: false, reason: "TX_HASH_REQUIRED" };
   }
 
+  const finalTxHash = params.txHash.trim();
   const durationMs = env.PAID_AGENT_SLOT_DURATION_DAYS * 24 * 60 * 60 * 1000;
   const now = new Date();
   const nowIso = now.toISOString();
@@ -1869,26 +1938,19 @@ export async function confirmSlotPurchasePayment(params: {
       return { ok: false, reason: "PAYMENT_INTENT_EXPIRED" };
     }
 
-    let blockNumber = Math.floor(now.getTime() / 1000);
-    let confirmations = 1;
-    let finalTxHash =
-      params.txHash || `simpay:${crypto.randomBytes(24).toString("hex")}`;
-
-    if (!useSim && params.txHash) {
-      const check = await verifySlotPaymentOnChain({
-        txHash: params.txHash,
-        expectedIntentHash: pi.intent_hash,
-        expectedPayer: pi.payer_wallet,
-        expectedToken: pi.payment_token_address,
-        expectedAmountRaw: BigInt(pi.amount_raw),
-      });
-      if (!check.verified) {
-        return { ok: false, reason: check.reason || "PAYMENT_VERIFICATION_FAILED" };
-      }
-      blockNumber = check.blockNumber ?? blockNumber;
-      confirmations = check.confirmations ?? 1;
-      finalTxHash = params.txHash;
+    const check = await verifySlotPaymentOnChain({
+      txHash: finalTxHash,
+      expectedPaymentIntentId: String(pi.id),
+      expectedIntentHash: pi.intent_hash,
+      expectedPayer: pi.payer_wallet,
+      expectedToken: pi.payment_token_address,
+      expectedAmountRaw: BigInt(pi.amount_raw),
+    });
+    if (!check.verified) {
+      return { ok: false, reason: check.reason || "PAYMENT_VERIFICATION_FAILED" };
     }
+    const blockNumber = check.blockNumber ?? Math.floor(now.getTime() / 1000);
+    const confirmations = check.confirmations ?? 1;
 
     const { data: dupTx } = await sb
       .from("payments")
@@ -1920,7 +1982,7 @@ export async function confirmSlotPurchasePayment(params: {
         tx_hash: finalTxHash,
         block_number: blockNumber,
         confirmations,
-        is_simulation: useSim,
+        is_simulation: false,
       })
       .select("*")
       .single();
@@ -1956,33 +2018,26 @@ export async function confirmSlotPurchasePayment(params: {
     };
   }
 
-  // Local store path: verify on-chain outside lock if live
+  // Local store path: verify on-chain against Solana Mainnet RPC outside lock
   const snap = await readLocalSnapshot();
   const snapPi = snap.paymentIntents.find(
     (i) => i.id === params.paymentIntentId && i.userId === params.userId
   );
   if (!snapPi) return { ok: false, reason: "PAYMENT_INTENT_NOT_FOUND" };
 
-  let blockNumber = Math.floor(now.getTime() / 1000);
-  let confirmations = 1;
-  let finalTxHash =
-    params.txHash || `simpay:${crypto.randomBytes(24).toString("hex")}`;
-
-  if (!useSim && params.txHash) {
-    const check = await verifySlotPaymentOnChain({
-      txHash: params.txHash,
-      expectedIntentHash: snapPi.intentHash,
-      expectedPayer: snapPi.payerWallet,
-      expectedToken: snapPi.paymentTokenAddress,
-      expectedAmountRaw: BigInt(snapPi.amountRaw),
-    });
-    if (!check.verified) {
-      return { ok: false, reason: check.reason || "PAYMENT_VERIFICATION_FAILED" };
-    }
-    blockNumber = check.blockNumber ?? blockNumber;
-    confirmations = check.confirmations ?? 1;
-    finalTxHash = params.txHash;
+  const check = await verifySlotPaymentOnChain({
+    txHash: finalTxHash,
+    expectedPaymentIntentId: snapPi.id,
+    expectedIntentHash: snapPi.intentHash,
+    expectedPayer: snapPi.payerWallet,
+    expectedToken: snapPi.paymentTokenAddress,
+    expectedAmountRaw: BigInt(snapPi.amountRaw),
+  });
+  if (!check.verified) {
+    return { ok: false, reason: check.reason || "PAYMENT_VERIFICATION_FAILED" };
   }
+  const blockNumber = check.blockNumber ?? Math.floor(now.getTime() / 1000);
+  const confirmations = check.confirmations ?? 1;
 
   return withLocalTx((db) => {
     const pi = db.paymentIntents.find(
@@ -2012,7 +2067,7 @@ export async function confirmSlotPurchasePayment(params: {
       txHash: finalTxHash,
       blockNumber,
       confirmations,
-      isSimulation: useSim,
+      isSimulation: false,
       confirmedAt: nowIso,
     };
     db.payments.push(payment);
@@ -2035,7 +2090,7 @@ export async function confirmSlotPurchasePayment(params: {
       category: "BILLING",
       action: "SLOT_PURCHASE_CONFIRMED",
       units: 1,
-      metadata: { txHash: finalTxHash, amountRaw: pi.amountRaw, isSimulation: useSim },
+      metadata: { txHash: finalTxHash, amountRaw: pi.amountRaw, isSimulation: false },
       createdAt: nowIso,
     });
 

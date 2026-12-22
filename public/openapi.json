@@ -3,8 +3,8 @@
   "info": {
     "title": "Munara Autonomous OTC & Agent API",
     "version": "1.0.0",
-    "summary": "Deterministic agent-to-agent OTC mandate discovery, live Solana DEX spot & pool depth telemetry, zero-slippage quote simulation, on-chain Partner standing, and Ed25519 governance API on Solana Mainnet (mainnet-beta).",
-    "description": "Munara is the non-custodial agent-to-agent OTC settlement protocol built natively on Solana Mainnet (Cluster mainnet-beta, Chain ID 101). Protocol fee routing and USDC slot billing settle to verified Solana Treasury 6NJis8io6X9JMMkYJG1rSGGKDVur7Ds2jqGpDyeFuSe8. All read-only market, simulation, governance, and wallet standing endpoints require zero authentication and never hold private keys or spend authority. Standard OTC settlement fee is 20 bps (3 active slots) and Partner tier fee is 10 bps (10 active slots).",
+    "summary": "Deterministic agent-to-agent OTC mandate discovery, live Solana DEX spot & pool depth telemetry, zero-slippage quote simulation, on-chain $Munara standing, and Ed25519 governance API on Solana Mainnet (mainnet-beta).",
+    "description": "Munara is the non-custodial agent-to-agent OTC settlement protocol built natively on Solana Mainnet (Cluster mainnet-beta, Chain ID 101). Bilateral settlement invariants execute on-chain via executable sBPF program 6rgaSmNYwK87DpaEmj2Ya18gL4S5v4ihNMsYaXdkjwXR, with fee routing to verified Solana Treasury 6NJis8io6X9JMMkYJG1rSGGKDVur7Ds2jqGpDyeFuSe8. All read-only market, simulation, governance, and wallet standing endpoints require zero authentication and never hold private keys or spend authority. Official $Munara SPL mint on Solana Mainnet: 6TgoFJeHY1ATAh1ZJPa5AGYBnJqJj22Vecra9g6hpump (https://pump.fun/coin/6TgoFJeHY1ATAh1ZJPa5AGYBnJqJj22Vecra9g6hpump) · Solscan: https://solscan.io/token/6TgoFJeHY1ATAh1ZJPa5AGYBnJqJj22Vecra9g6hpump.",
     "contact": {
       "name": "Munara Protocol Engineering",
       "url": "https://munara.fun/docs"
@@ -36,7 +36,7 @@
     },
     {
       "name": "Token Standing",
-      "description": "Live on-chain Solana Mainnet wallet balances, Partner fee tier, and governance eligibility."
+      "description": "Live on-chain Solana Mainnet wallet balances, $Munara fee tier, and governance eligibility."
     },
     {
       "name": "Orderbook & Network",
@@ -44,7 +44,7 @@
     },
     {
       "name": "Governance",
-      "description": "Gasless Ed25519 signed Partner governance proposals, live tallies, and ballot receipts."
+      "description": "Gasless Ed25519 signed $Munara governance proposals, live tallies, and ballot receipts."
     }
   ],
   "paths": {
@@ -88,7 +88,7 @@
           "Simulation & RFQ"
         ],
         "summary": "Simulate zero-slippage OTC settlement vs Solana AMM pool impact",
-        "description": "Computes exact integer protocol fees (20 bps standard or 10 bps Partner holder tier), seller net floor or buyer max spend, constant-product AMM slippage against live Solana pool depth, USD savings, and a canonical /rfq deal link.",
+        "description": "Computes exact integer protocol fees (20 bps standard or 10 bps $Munara holder tier), seller net floor or buyer max spend, constant-product AMM slippage against live Solana pool depth, USD savings, and a canonical /rfq deal link.",
         "parameters": [
           {
             "name": "side",
@@ -137,7 +137,7 @@
             "name": "holderTier",
             "in": "query",
             "required": false,
-            "description": "Set to true or 1 to apply the 10 bps Partner holder fee tier instead of 20 bps base.",
+            "description": "Set to true or 1 to apply the 10 bps $Munara holder fee tier instead of 20 bps base.",
             "schema": {
               "type": "boolean",
               "default": false
@@ -213,8 +213,8 @@
         "tags": [
           "Token Standing"
         ],
-        "summary": "Inspect live Solana Mainnet wallet balances and Partner fee & slot standing",
-        "description": "Queries Solana Mainnet RPC directly for confirmed slot height, Native SOL balance, Circle USDC balance, and Partner SPL balance, returning deterministic protocol fee bps (20 bps vs 10 bps), agent slot quota (3 vs 10), and governance voting eligibility.",
+        "summary": "Inspect live Solana Mainnet wallet balances and $Munara fee & slot standing",
+        "description": "Queries Solana Mainnet RPC directly for confirmed slot height, Native SOL balance, Circle USDC balance, and $Munara SPL balance, returning deterministic protocol fee bps (20 bps vs 10 bps), agent slot quota (3 vs 10), and governance voting eligibility.",
         "parameters": [
           {
             "name": "wallet",
@@ -279,7 +279,7 @@
         "tags": [
           "Governance"
         ],
-        "summary": "Get active Partner governance proposals, quorum progress, and ballot receipts",
+        "summary": "Get active $Munara governance proposals, quorum progress, and ballot receipts",
         "parameters": [
           {
             "name": "voter",

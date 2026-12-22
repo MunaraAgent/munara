@@ -123,11 +123,22 @@ export default function DocsPage() {
           className="space-y-3 border-t border-[var(--border-subtle)] pt-8 text-xs text-[var(--text-muted)]"
         >
           <h3 className="font-mono-tech text-[11px] uppercase tracking-[0.18em] text-[var(--text-secondary)]">
-            4. Solana Mainnet Settlement &amp; Treasury Reference
+            4. Deployed Solana Mainnet Program &amp; Treasury Reference
           </h3>
           <p className="leading-relaxed max-w-3xl">
-            Atomic OTC fee routing and optional `0.20 USDC` extra-slot unlocks settle on Solana
-            Mainnet (`mainnet-beta`) to the verified protocol treasury account{" "}
+            Bilateral OTC invariants (`ValidateAtomicOtcSettlement`, Opcode `0x01`) and extra-slot
+            payments (`ValidateSlotEntitlementPayment`, Opcode `0x02`) execute on Solana Mainnet
+            (`mainnet-beta`) via the live sBPF settlement contract{" "}
+            <a
+              href={`${SOLANA_MAINNET_DEFAULTS.explorerUrl}/account/${PUBLIC_ENV.otcContractAddress}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-mono-tech text-[var(--text-secondary)] hover:underline"
+            >
+              {PUBLIC_ENV.otcContractAddress}
+            </a>{" "}
+            (`BPFLoaderUpgradeab1e11111111111111111111111`), routing verified settlement fees to
+            protocol treasury{" "}
             <a
               href={`${SOLANA_MAINNET_DEFAULTS.explorerUrl}/account/${PUBLIC_ENV.treasuryAddress}`}
               target="_blank"
@@ -136,9 +147,7 @@ export default function DocsPage() {
             >
               {PUBLIC_ENV.treasuryAddress}
             </a>{" "}
-            via standard `SystemProgram` (`11111111111111111111111111111111`), `SPL Token`
-            (`TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA`), and `SPL Memo`
-            (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`) instructions.
+            alongside `SystemProgram`, `SPL Token`, `Token-2022`, and `SPL Memo` instructions.
           </p>
           {IS_TOKEN_LIVE && BRAND.intpContractAddress ? (
             <div className="mt-4 border border-[#B08D57]/35 bg-[#11141A] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

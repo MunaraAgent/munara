@@ -1,8 +1,9 @@
 /**
  * Non-custodial Solana Mainnet (`mainnet-beta`) Transaction Builders:
- * 1. Slot Entitlement Purchase (`0.20 USDC` SPL TransferChecked + Memo intent tag)
- * 2. Bilateral Atomic Co-Signed OTC Swap (`SystemProgram.transfer` + `SPL Token / Token-2022 TransferChecked`
- *    + automatic idempotent Associated Token Account creation + protocol fee split to Munara Treasury)
+ * 1. Slot Entitlement Purchase (`Munara OTC Program` Opcode `0x02` + `0.20 USDC` SPL TransferChecked + Memo intent tag)
+ * 2. Bilateral Atomic Co-Signed OTC Swap (`Munara OTC Program` Opcode `0x01` invariant check +
+ *    `SystemProgram.transfer` + `SPL Token / Token-2022 TransferChecked` + idempotent ATA provisioning +
+ *    protocol fee split to Munara Treasury + immutable SPL Memo order tag)
  */
 
 import {
@@ -12,11 +13,17 @@ import {
   Transaction,
   TransactionInstruction,
 } from "@solana/web3.js";
-import { SOLANA_MAINNET_DEFAULTS } from "@/config/env";
-import { SOLANA_PROGRAM_IDS, type InjectedSolanaProvider } from "@/lib/solana";
+import { MunaraOtcProgramAddress, SOLANA_MAINNET_DEFAULTS } from "@/config/env";
+import {
+  SOLANA_PROGRAM_IDS,
+  deriveIdentifierNonceU64,
+  type InjectedSolanaProvider,
+} from "@/lib/solana";
 import { isNativeSolAddress } from "@/lib/tokens";
 
-export const MEMO_PROGRAM_ID = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
+export { deriveIdentifierNonceU64 };
+export const MunaraOtcProgramId = new PublicKey(MunaraOtcProgramAddress);
+export const MEMO_PROGRAM_ID = new PublicKey(SOLANA_PROGRAM_IDS.MEMO);
 export const SPL_TOKEN_PROGRAM_ID = new PublicKey(SOLANA_PROGRAM_IDS.SPL_TOKEN);
 export const TOKEN_2022_PROGRAM_ID = new PublicKey(SOLANA_PROGRAM_IDS.TOKEN_2022);
 export const ASSOCIATED_TOKEN_PROGRAM_ID = new PublicKey(SOLANA_PROGRAM_IDS.ASSOCIATED_TOKEN);
@@ -24,6 +31,70 @@ export const SYSVAR_RENT_PUBKEY = new PublicKey("SysvarRent111111111111111111111
 
 export function getSolanaConnection(rpcUrl?: string): Connection {
   return new Connection(rpcUrl || SOLANA_MAINNET_DEFAULTS.rpcUrl, "confirmed");
+}
+
+/**
+ * Encodes `ValidateAtomicOtcSettlement` (Opcode `0x01`, 42 bytes) for the live Munara OTC Program
+ * (`6rgaSmNYwK87DpaEmj2Ya18gL4S5v4ihNMsYaXdkjwXR`).
+ */
+export function createMunaraOtcSettlementInstruction(params: {
+  seller: PublicKey;
+  buyer: PublicKey;
+  treasury: PublicKey;
+  appliedFeeBps: number;
+  quantityRaw: bigint;
+  sellerNetRaw: bigint;
+  protocolFeeRaw: bigint;
+  minSellerNetRaw: bigint;
+  orderId: string;
+  programId?: PublicKey;
+}): TransactionInstruction {
+  const data = Buffer.alloc(42);
+  data.writeUInt8(1, 0); // Opcode 0x01: ValidateAtomicOtcSettlement
+  data.writeUInt8(params.appliedFeeBps & 0xff, 1);
+  data.writeBigUInt64LE(params.quantityRaw, 2);
+  data.writeBigUInt64LE(params.sellerNetRaw, 10);
+  data.writeBigUInt64LE(params.protocolFeeRaw, 18);
+  data.writeBigUInt64LE(params.minSellerNetRaw, 26);
+  data.writeBigUInt64LE(deriveIdentifierNonceU64(params.orderId), 34);
+
+  return new TransactionInstruction({
+    programId: params.programId || MunaraOtcProgramId,
+    keys: [
+      { pubkey: params.seller, isSigner: true, isWritable: true },
+      { pubkey: params.buyer, isSigner: true, isWritable: true },
+      { pubkey: params.treasury, isSigner: false, isWritable: true },
+    ],
+    data,
+  });
+}
+
+/**
+ * Encodes `ValidateSlotEntitlementPayment` (Opcode `0x02`, 18 bytes) for the live Munara OTC Program
+ * (`6rgaSmNYwK87DpaEmj2Ya18gL4S5v4ihNMsYaXdkjwXR`).
+ */
+export function createMunaraSlotPaymentInstruction(params: {
+  payer: PublicKey;
+  treasury: PublicKey;
+  durationDays: number;
+  amountRaw: bigint;
+  paymentIntentId: string;
+  programId?: PublicKey;
+}): TransactionInstruction {
+  const data = Buffer.alloc(18);
+  data.writeUInt8(2, 0); // Opcode 0x02: ValidateSlotEntitlementPayment
+  data.writeUInt8(Math.max(1, Math.min(255, params.durationDays)), 1);
+  data.writeBigUInt64LE(params.amountRaw, 2);
+  data.writeBigUInt64LE(deriveIdentifierNonceU64(params.paymentIntentId), 10);
+
+  return new TransactionInstruction({
+    programId: params.programId || MunaraOtcProgramId,
+    keys: [
+      { pubkey: params.payer, isSigner: true, isWritable: true },
+      { pubkey: params.treasury, isSigner: false, isWritable: true },
+    ],
+    data,
+  });
 }
 
 export function deriveAssociatedTokenAddress(
@@ -166,7 +237,8 @@ export async function appendAssetTransferInstructions(params: {
 }
 
 /**
- * Builds and broadcasts a real Solana Mainnet USDC slot entitlement payment.
+ * Builds and broadcasts a real Solana Mainnet USDC slot entitlement payment verified on-chain
+ * by the Munara OTC Program (`6rgaSmNYwK87DpaEmj2Ya18gL4S5v4ihNMsYaXdkjwXR`).
  */
 export async function executeSolanaSlotPayment(params: {
   provider: InjectedSolanaProvider;
@@ -176,6 +248,7 @@ export async function executeSolanaSlotPayment(params: {
   amountRaw: bigint;
   decimals: number;
   paymentIntentId: string;
+  durationDays?: number;
   rpcUrl?: string;
 }): Promise<string> {
   const connection = getSolanaConnection(params.rpcUrl);
@@ -187,6 +260,16 @@ export async function executeSolanaSlotPayment(params: {
     feePayer: payer,
     recentBlockhash: blockhash,
   });
+
+  tx.add(
+    createMunaraSlotPaymentInstruction({
+      payer,
+      treasury,
+      durationDays: params.durationDays ?? 30,
+      amountRaw: params.amountRaw,
+      paymentIntentId: params.paymentIntentId,
+    })
+  );
 
   await appendAssetTransferInstructions({
     connection,
@@ -206,9 +289,12 @@ export async function executeSolanaSlotPayment(params: {
 
 /**
  * Builds a single non-custodial co-signed Solana Mainnet Atomic OTC Swap transaction:
+ * - Invokes `Munara OTC Program` (`6rgaSmNYwK87DpaEmj2Ya18gL4S5v4ihNMsYaXdkjwXR`) Opcode `0x01`
+ *   enforcing bilateral co-signatures, seller net-floor invariant, and 50 bps fee cap
  * - Seller transfers exact `quantityRaw` of Base asset -> Buyer
  * - Buyer transfers exact `sellerNetRaw` of Quote asset -> Seller
  * - Buyer transfers exact `protocolFeeRaw` of Quote asset -> Munara Treasury
+ * - Records immutable `munara:otc:<orderId>` SPL Memo
  */
 export async function buildSolanaAtomicOtcTransaction(params: {
   orderId: string;
@@ -222,6 +308,8 @@ export async function buildSolanaAtomicOtcTransaction(params: {
   quoteTokenDecimals: number;
   sellerNetRaw: bigint;
   protocolFeeRaw: bigint;
+  minSellerNetRaw?: bigint;
+  appliedFeeBps?: number;
   feePayerRole?: "SELLER" | "BUYER";
   rpcUrl?: string;
 }): Promise<{ tx: Transaction; lastValidBlockHeight: number }> {
@@ -231,11 +319,32 @@ export async function buildSolanaAtomicOtcTransaction(params: {
   const treasury = new PublicKey(params.treasuryAddress.trim());
   const feePayer = params.feePayerRole === "SELLER" ? seller : buyer;
 
+  const grossRaw = params.sellerNetRaw + params.protocolFeeRaw;
+  const derivedFeeBps =
+    params.appliedFeeBps ??
+    (grossRaw > 0n ? Number((params.protocolFeeRaw * 10_000n) / grossRaw) : 20);
+  const minSellerNetRaw = params.minSellerNetRaw ?? params.sellerNetRaw;
+
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
   const tx = new Transaction({
     feePayer,
     recentBlockhash: blockhash,
   });
+
+  // Invariant check on-chain via executable Munara OTC Program
+  tx.add(
+    createMunaraOtcSettlementInstruction({
+      seller,
+      buyer,
+      treasury,
+      appliedFeeBps: derivedFeeBps,
+      quantityRaw: params.quantityRaw,
+      sellerNetRaw: params.sellerNetRaw,
+      protocolFeeRaw: params.protocolFeeRaw,
+      minSellerNetRaw,
+      orderId: params.orderId,
+    })
+  );
 
   // Leg 1: Seller -> Buyer (Base asset)
   await appendAssetTransferInstructions({
@@ -281,7 +390,7 @@ export async function buildSolanaAtomicOtcTransaction(params: {
 }
 
 /**
- * Partially signs an atomic OTC swap transaction (e.g. Seller stages leg 1) and returns serialized base64.
+ * Partially signs an atomic OTC swap transaction (Seller stages leg 1) and returns serialized base64.
  */
 export async function partialSignSolanaTransactionBase64(
   provider: InjectedSolanaProvider,

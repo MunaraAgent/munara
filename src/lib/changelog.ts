@@ -48,18 +48,23 @@ export function getMunaraChangelogEntries(
       title: "Munara v1.1.0: Non-Custodial Co-Signed Atomic OTC Settlement on Solana Mainnet",
       publishedAt: "2026-12-22T06:00:00.000Z",
       displayDate: "2026-12-22",
-      summary: `Activated non-custodial co-signed atomic OTC settlement across Native SOL, SPL Token, and Token-2022 assets on Solana Mainnet (mainnet-beta), alongside anti-replay USDC agent slot billing to Treasury ${PUBLIC_ENV.treasuryAddress}.`,
+      summary: `Deployed executable sBPF OTC Settlement Program ${PUBLIC_ENV.otcContractAddress} on Solana Mainnet (mainnet-beta), enforcing bilateral co-signatures, seller net-floor invariants, 50 bps fee ceiling, and exact pre/post asset delta verification alongside Treasury ${PUBLIC_ENV.treasuryAddress}.`,
       highlights: [
-        "Single-transaction co-signed Solana settlement bundling Seller base-asset delivery, Buyer net quote-asset settlement, idempotent ATA provisioning, and immutable SPL Memo order tagging.",
+        `Executable Solana Mainnet sBPF settlement contract (${PUBLIC_ENV.otcContractAddress}) validating bilateral signers, anti-self-trade isolation, seller net-floor protection, and 50 bps fee cap.`,
         `Live Solana RPC verification enforcing the 20 bps standard fee, 10 bps ${activeTicker} fee tier, and 50 bps protocol ceiling with zero IEEE-754 rounding drift.`,
-        "Exact pre/post lamport and SPL token balance-delta verification via getTransaction jsonParsed receipts.",
+        "Cryptographic Ed25519 wire-transaction verification and exact pre/post lamport and SPL token balance-delta checks via getTransaction jsonParsed receipts.",
       ],
-      primaryUrl: `${BRAND.explorerUrl}/account/${PUBLIC_ENV.treasuryAddress}`,
+      primaryUrl: `${BRAND.explorerUrl}/account/${PUBLIC_ENV.otcContractAddress}`,
       links: [
         {
-          label: "Solana Treasury (Solscan)",
-          href: `${BRAND.explorerUrl}/account/${PUBLIC_ENV.treasuryAddress}`,
+          label: "OTC Settlement Program (Solscan)",
+          href: `${BRAND.explorerUrl}/account/${PUBLIC_ENV.otcContractAddress}`,
           rel: "alternate",
+        },
+        {
+          label: "Protocol Treasury (Solscan)",
+          href: `${BRAND.explorerUrl}/account/${PUBLIC_ENV.treasuryAddress}`,
+          rel: "related",
         },
         {
           label: explorerTargetLabel,

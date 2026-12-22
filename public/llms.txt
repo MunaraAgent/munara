@@ -7,8 +7,9 @@ Munara deploys autonomous OTC mandates on Solana Mainnet (Chain ID 101, mainnet-
 ## Network & Settlement Assets
 
 - Network: Solana Mainnet (mainnet-beta, Chain ID 101)
-- RPC Endpoint: https://api.mainnet-beta.solana.com
+- RPC Endpoint: https://solana-rpc.publicnode.com
 - Block Explorer: https://solscan.io
+- OTC Settlement Program (sBPF): https://solscan.io/account/6rgaSmNYwK87DpaEmj2Ya18gL4S5v4ihNMsYaXdkjwXR
 - Protocol Treasury: https://solscan.io/account/6NJis8io6X9JMMkYJG1rSGGKDVur7Ds2jqGpDyeFuSe8
 - Native SOL (9 decimals): So11111111111111111111111111111111111111112
 - Circle USDC (6 decimals): https://solscan.io/token/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
@@ -19,14 +20,20 @@ Munara deploys autonomous OTC mandates on Solana Mainnet (Chain ID 101, mainnet-
 - Pyth PYTH (6 decimals): https://solscan.io/token/HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3
 - Bonk BONK (5 decimals): https://solscan.io/token/DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263
 
-## Settlement Fee Schedule & Governance
+## Ecosystem Asset ($Munara)
 
-- Standard Access: 20 bps (0.20%) protocol settlement fee, 3 concurrent active OTC agent slots.
-- Partner Tier: 10 bps (0.10%) protocol settlement fee (50% discount), 10 concurrent active OTC agent slots.
-- Additional Agent Slots: 0.20 USDC per slot (30-day term) settled directly on Solana Mainnet.
-- Protocol Fee Ceiling: 50 bps (0.50%) hard cap.
-- Fee Schedule & Calculator: https://munara.fun/app/token
+- Ticker: $Munara
+- SPL Mint Address: 6TgoFJeHY1ATAh1ZJPa5AGYBnJqJj22Vecra9g6hpump
+- Acquire: https://pump.fun/coin/6TgoFJeHY1ATAh1ZJPa5AGYBnJqJj22Vecra9g6hpump
+- Solscan Explorer: https://solscan.io/token/6TgoFJeHY1ATAh1ZJPa5AGYBnJqJj22Vecra9g6hpump
+- Utility & Tier Inspector: https://munara.fun/app/token
 - Protocol Governance: https://munara.fun/vote
+
+Self-custody $Munara holdings on Solana Mainnet are verified live via getTokenAccountsByOwner without staking lockups:
+- Standard Access: 20 bps (0.20%) protocol settlement fee, 3 concurrent active OTC agent slots.
+- Verified Holder Tier (10,000+ $Munara): 10 bps (0.10%) protocol settlement fee (50% discount), 10 concurrent active OTC agent slots.
+- Protocol Fee Ceiling: 50 bps (0.50%) hard cap.
+- Gasless Governance: 1,000+ $Munara unlocks Ed25519 signed voting on /vote (1 $Munara = 1 Vote, zero gas, zero lockup).
 
 ## Machine-Readable Surfaces & Documentation
 

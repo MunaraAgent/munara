@@ -14,7 +14,40 @@ export const SOLANA_PROGRAM_IDS = {
   SPL_TOKEN: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
   TOKEN_2022: "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
   ASSOCIATED_TOKEN: "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+  MEMO: "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
 } as const;
+
+/**
+ * Deterministic 64-bit FNV-1a hash used to bind order and payment intent IDs inside sBPF instruction data.
+ */
+export function deriveIdentifierNonceU64(id: string): bigint {
+  let hash = 0xcbf29ce484222325n;
+  const prime = 0x100000001b3n;
+  const bytes = new TextEncoder().encode(id.trim());
+  for (let i = 0; i < bytes.length; i++) {
+    hash ^= BigInt(bytes[i]!);
+    hash = (hash * prime) & 0xffffffffffffffffn;
+  }
+  return hash === 0n ? 1n : hash;
+}
+
+export function decodeBase64Bytes(b64: string): Uint8Array | null {
+  try {
+    const clean = (b64 || "").trim();
+    if (!clean) return null;
+    if (typeof atob === "function") {
+      const bin = atob(clean);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        out[i] = bin.charCodeAt(i);
+      }
+      return out;
+    }
+    return new Uint8Array(Buffer.from(clean, "base64"));
+  } catch {
+    return null;
+  }
+}
 
 export function encodeBase58(bytes: Uint8Array): string {
   if (bytes.length === 0) return "";
@@ -152,18 +185,15 @@ export function decodeSignatureBytes(sig: string): Uint8Array | null {
   return null;
 }
 
-export async function verifySolanaEd25519Signature(params: {
+export async function verifySolanaEd25519SignatureBytes(params: {
   address: string;
-  message: string;
-  signature: string;
+  messageBytes: Uint8Array;
+  signatureBytes: Uint8Array;
 }): Promise<boolean> {
   const pubBytes = decodeBase58(params.address);
   if (!pubBytes || pubBytes.length !== 32) return false;
-
-  const sigBytes = decodeSignatureBytes(params.signature);
-  if (!sigBytes || sigBytes.length !== 64) return false;
-
-  const msgBytes = new TextEncoder().encode(params.message);
+  if (!params.signatureBytes || params.signatureBytes.length !== 64) return false;
+  if (params.signatureBytes.every((b) => b === 0)) return false;
 
   try {
     const cryptoKey = await globalThis.crypto.subtle.importKey(
@@ -176,12 +206,184 @@ export async function verifySolanaEd25519Signature(params: {
     return await globalThis.crypto.subtle.verify(
       "Ed25519",
       cryptoKey,
-      sigBytes as BufferSource,
-      msgBytes as BufferSource
+      params.signatureBytes as BufferSource,
+      params.messageBytes as BufferSource
     );
   } catch {
     return false;
   }
+}
+
+export async function verifySolanaEd25519Signature(params: {
+  address: string;
+  message: string;
+  signature: string;
+}): Promise<boolean> {
+  const sigBytes = decodeSignatureBytes(params.signature);
+  if (!sigBytes || sigBytes.length !== 64) return false;
+  const msgBytes = new TextEncoder().encode(params.message);
+  return verifySolanaEd25519SignatureBytes({
+    address: params.address,
+    messageBytes: msgBytes,
+    signatureBytes: sigBytes,
+  });
+}
+
+export interface ParsedWireInstructionAccount {
+  pubkey: string;
+  isSigner: boolean;
+}
+
+export interface ParsedWireInstruction {
+  programId: string;
+  accounts: ParsedWireInstructionAccount[];
+  data: Uint8Array;
+}
+
+export interface ParsedSolanaWireTransaction {
+  signatures: Array<{
+    pubkey: string;
+    signature: Uint8Array;
+    isPresent: boolean;
+  }>;
+  accountKeys: string[];
+  recentBlockhash: string;
+  instructions: ParsedWireInstruction[];
+  messageBytes: Uint8Array;
+}
+
+function readCompactU16(
+  bytes: Uint8Array,
+  offset: number
+): { value: number; nextOffset: number } | null {
+  if (offset >= bytes.length) return null;
+  const b0 = bytes[offset]!;
+  if ((b0 & 0x80) === 0) {
+    return { value: b0, nextOffset: offset + 1 };
+  }
+  if (offset + 1 >= bytes.length) return null;
+  const b1 = bytes[offset + 1]!;
+  if ((b1 & 0x80) === 0) {
+    return { value: (b0 & 0x7f) | (b1 << 7), nextOffset: offset + 2 };
+  }
+  if (offset + 2 >= bytes.length) return null;
+  const b2 = bytes[offset + 2]!;
+  if ((b2 & 0xfc) !== 0) return null;
+  return {
+    value: (b0 & 0x7f) | ((b1 & 0x7f) << 7) | (b2 << 14),
+    nextOffset: offset + 3,
+  };
+}
+
+/**
+ * Zero-dependency binary parser for Solana legacy wire-format transactions (`Transaction.serialize()`).
+ * Extracts exact `messageBytes` slice for Ed25519 signature verification plus compiled instructions.
+ */
+export function parseSolanaLegacyWireTransaction(
+  bytes: Uint8Array
+): ParsedSolanaWireTransaction | null {
+  const sigCountRes = readCompactU16(bytes, 0);
+  if (!sigCountRes || sigCountRes.value < 1 || sigCountRes.value > 16) return null;
+  const sigCount = sigCountRes.value;
+  let off = sigCountRes.nextOffset;
+
+  if (off + sigCount * 64 + 4 > bytes.length) return null;
+  const rawSigs: Uint8Array[] = [];
+  for (let i = 0; i < sigCount; i++) {
+    rawSigs.push(bytes.subarray(off, off + 64));
+    off += 64;
+  }
+
+  const messageStart = off;
+  const messageBytes = bytes.subarray(messageStart);
+  if (messageBytes.length < 68) return null;
+
+  // Reject versioned v0 prefix bit here; OTC co-signed swaps use deterministic legacy Message format
+  if ((bytes[off]! & 0x80) !== 0) return null;
+  const numRequiredSignatures = bytes[off]!;
+  const numReadonlySigned = bytes[off + 1]!;
+  const numReadonlyUnsigned = bytes[off + 2]!;
+  off += 3;
+
+  if (numRequiredSignatures !== sigCount) return null;
+
+  const acctCountRes = readCompactU16(bytes, off);
+  if (!acctCountRes || acctCountRes.value < numRequiredSignatures || acctCountRes.value > 64) {
+    return null;
+  }
+  const acctCount = acctCountRes.value;
+  if (numReadonlySigned > numRequiredSignatures || numReadonlyUnsigned > acctCount) {
+    return null;
+  }
+  off = acctCountRes.nextOffset;
+
+  if (off + acctCount * 32 + 32 > bytes.length) return null;
+  const accountKeys: string[] = [];
+  for (let i = 0; i < acctCount; i++) {
+    accountKeys.push(encodeBase58(bytes.subarray(off, off + 32)));
+    off += 32;
+  }
+
+  const recentBlockhash = encodeBase58(bytes.subarray(off, off + 32));
+  off += 32;
+
+  const ixCountRes = readCompactU16(bytes, off);
+  if (!ixCountRes || ixCountRes.value > 32) return null;
+  const ixCount = ixCountRes.value;
+  off = ixCountRes.nextOffset;
+
+  const instructions: ParsedWireInstruction[] = [];
+  for (let i = 0; i < ixCount; i++) {
+    if (off >= bytes.length) return null;
+    const programIdIndex = bytes[off]!;
+    off += 1;
+    if (programIdIndex >= accountKeys.length) return null;
+
+    const ixAcctRes = readCompactU16(bytes, off);
+    if (!ixAcctRes || off + ixAcctRes.value > bytes.length) return null;
+    off = ixAcctRes.nextOffset;
+    if (off + ixAcctRes.value > bytes.length) return null;
+
+    const accounts: ParsedWireInstructionAccount[] = [];
+    for (let j = 0; j < ixAcctRes.value; j++) {
+      const acctIdx = bytes[off + j]!;
+      if (acctIdx >= accountKeys.length) return null;
+      accounts.push({
+        pubkey: accountKeys[acctIdx]!,
+        isSigner: acctIdx < numRequiredSignatures,
+      });
+    }
+    off += ixAcctRes.value;
+
+    const dataLenRes = readCompactU16(bytes, off);
+    if (!dataLenRes) return null;
+    off = dataLenRes.nextOffset;
+    if (off + dataLenRes.value > bytes.length) return null;
+    const data = bytes.subarray(off, off + dataLenRes.value);
+    off += dataLenRes.value;
+
+    instructions.push({
+      programId: accountKeys[programIdIndex]!,
+      accounts,
+      data,
+    });
+  }
+
+  if (off !== bytes.length) return null;
+
+  const signatures = rawSigs.map((sig, idx) => ({
+    pubkey: accountKeys[idx]!,
+    signature: sig,
+    isPresent: !sig.every((b) => b === 0),
+  }));
+
+  return {
+    signatures,
+    accountKeys,
+    recentBlockhash,
+    instructions,
+    messageBytes,
+  };
 }
 
 export interface InjectedSolanaProvider {

@@ -60,28 +60,25 @@ export default function BillingAndUsagePage() {
     }
   };
 
-  const handlePayIntent = async (intent: PaymentIntentRecord, simulate: boolean) => {
+  const handlePayIntent = async (intent: PaymentIntentRecord) => {
     setBusy(true);
     try {
-      let txHash: string | undefined;
-
-      if (!simulate) {
-        const provider = activeProvider || getPreferredSolanaProvider();
-        if (!provider) {
-          pushToast("error", "Connect Phantom, Solflare, or Backpack to sign on Solana Mainnet.");
-          return;
-        }
-
-        txHash = await executeSolanaSlotPayment({
-          provider,
-          payerAddress: user.walletAddress,
-          treasuryAddress: intent.recipientTreasury,
-          paymentMintAddress: intent.paymentTokenAddress,
-          amountRaw: BigInt(intent.amountRaw),
-          decimals: intent.paymentTokenDecimals,
-          paymentIntentId: intent.id,
-        });
+      const provider = activeProvider || getPreferredSolanaProvider();
+      if (!provider) {
+        pushToast("error", "Connect Phantom, Solflare, or Backpack to sign on Solana Mainnet.");
+        return;
       }
+
+      const txHash = await executeSolanaSlotPayment({
+        provider,
+        payerAddress: user.walletAddress,
+        treasuryAddress: intent.recipientTreasury,
+        paymentMintAddress: intent.paymentTokenAddress,
+        amountRaw: BigInt(intent.amountRaw),
+        decimals: intent.paymentTokenDecimals,
+        paymentIntentId: intent.id,
+        durationDays: cfg?.slotDurationDays ?? 30,
+      });
 
       const res = await fetch("/api/billing/slot-intent", {
         method: "PUT",
@@ -89,7 +86,6 @@ export default function BillingAndUsagePage() {
         body: JSON.stringify({
           paymentIntentId: intent.id,
           txHash,
-          simulate,
         }),
       });
       const data = await res.json();
@@ -229,31 +225,18 @@ export default function BillingAndUsagePage() {
                 {activeIntent.paymentTokenSymbol}
               </span>
 
-              {liveSlotPaymentReady ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handlePayIntent(activeIntent, false)}
-                  className="term-btn-primary px-4 py-2"
-                >
-                  <span>
-                    {busy
-                      ? "CONFIRMING ON SOLANA…"
-                      : `Sign & Pay ${cfg?.slotPriceUsdc ?? "0.20"} USDC On-Chain →`}
-                  </span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handlePayIntent(activeIntent, true)}
-                  className="term-btn-secondary px-4 py-2"
-                >
-                  <span>
-                    {busy ? "SIMULATING RECEIPT…" : "Confirm 0.20 USDC Payment (SANDBOX) →"}
-                  </span>
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={busy || !liveSlotPaymentReady}
+                onClick={() => void handlePayIntent(activeIntent)}
+                className="term-btn-primary px-4 py-2"
+              >
+                <span>
+                  {busy
+                    ? "CONFIRMING ON SOLANA…"
+                    : `Sign & Pay ${cfg?.slotPriceUsdc ?? "0.20"} USDC On-Chain →`}
+                </span>
+              </button>
             </div>
           </div>
         )}

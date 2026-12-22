@@ -1,11 +1,11 @@
 // Protocol_Asset_Config_Start
-export const IS_TOKEN_LIVE: boolean = false;
-export const TOKEN_CA: string = "";
+export const IS_TOKEN_LIVE: boolean = true;
+export const TOKEN_CA: string = "6TgoFJeHY1ATAh1ZJPa5AGYBnJqJj22Vecra9g6hpump";
 export const ProtocolAssetMint: string = TOKEN_CA;
-export const ProtocolBuyUrlConfig: string = "";
-export const ProtocolBuyLabelConfig: string = "";
-export const ProtocolExplorerUrlConfig: string = "";
-export const ProtocolAssetTickerConfig: string = "";
+export const ProtocolBuyUrlConfig: string = "https://pump.fun/coin/6TgoFJeHY1ATAh1ZJPa5AGYBnJqJj22Vecra9g6hpump";
+export const ProtocolBuyLabelConfig: string = "Buy on Pump.fun";
+export const ProtocolExplorerUrlConfig: string = "https://solscan.io/token/6TgoFJeHY1ATAh1ZJPa5AGYBnJqJj22Vecra9g6hpump";
+export const ProtocolAssetTickerConfig: string = "$Munara";
 // Protocol_Asset_Config_End
 
 export const CHAIN_EXPLORER_BASE = "https://solscan.io";
